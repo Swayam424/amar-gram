@@ -6,41 +6,81 @@
   <title>আমার গ্রাম — প্রবেশ</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', sans-serif; background: #f0f7e6; display: flex; justify-content: center; align-items: center; height: 100vh; }
-    .box { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 100%; max-width: 380px; text-align: center; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f7e6; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .box { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
     h1 { color: #2d6a2d; font-size: 2rem; margin-bottom: 8px; }
     p { color: #666; margin-bottom: 24px; font-size: 0.95rem; }
     input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; font-size: 1rem; font-family: inherit; }
-    button { width: 100%; background: #2d6a2d; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+    button { width: 100%; background: #2d6a2d; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 1rem; margin-bottom: 10px; }
     button:hover { background: #1e4f1e; }
-    .error { color: #c0392b; font-size: 0.9rem; margin-top: 10px; }
+    .error { color: #c0392b; font-size: 0.9rem; margin-top: 5px; }
+    .tabs { display: flex; margin-bottom: 24px; border-radius: 8px; overflow: hidden; border: 1px solid #ddd; }
+    .tab { flex: 1; padding: 10px; cursor: pointer; background: white; border: none; font-size: 0.95rem; color: #666; }
+    .tab.active { background: #2d6a2d; color: white; }
   </style>
 </head>
 <body>
   <div class="box">
     <h1>🌾 আমার গ্রাম</h1>
-    <p>সরপঞ্চের প্রবেশদ্বার</p>
-    <input id="username" placeholder="ব্যবহারকারীর নাম" />
-    <input id="password" type="password" placeholder="পাসওয়ার্ড" />
-    <button onclick="login()">প্রবেশ করুন</button>
+    <p id="subtitle">আপনার গ্রামে প্রবেশ করুন</p>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('login')">প্রবেশ</button>
+      <button class="tab" onclick="showTab('register')">নতুন গ্রাম</button>
+    </div>
+
+    <div id="login-form">
+      <input id="l-username" placeholder="ব্যবহারকারীর নাম" />
+      <input id="l-password" type="password" placeholder="পাসওয়ার্ড" />
+      <button onclick="login()">প্রবেশ করুন</button>
+    </div>
+
+    <div id="register-form" style="display:none;">
+      <input id="r-villagename" placeholder="গ্রামের নাম" />
+      <input id="r-username" placeholder="ব্যবহারকারীর নাম" />
+      <input id="r-password" type="password" placeholder="পাসওয়ার্ড" />
+      <button onclick="register()">নিবন্ধন করুন</button>
+    </div>
+
     <p class="error" id="err"></p>
   </div>
 
   <script>
+    function showTab(tab) {
+      document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+      document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', (tab === 'login' && i === 0) || (tab === 'register' && i === 1));
+      });
+      document.getElementById('subtitle').textContent = tab === 'login' ? 'আপনার গ্রামে প্রবেশ করুন' : 'নতুন গ্রাম নিবন্ধন করুন';
+      document.getElementById('err').textContent = '';
+    }
+
     async function login() {
-      const username = document.getElementById('username').value;
-      const password = document.getElementById('password').value;
+      const username = document.getElementById('l-username').value;
+      const password = document.getElementById('l-password').value;
       const res = await fetch('/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
       });
       const data = await res.json();
-      if (data.success) {
-        window.location.href = '/';
-      } else {
-        document.getElementById('err').textContent = data.error;
-      }
+      if (data.success) window.location.href = '/';
+      else document.getElementById('err').textContent = data.error;
+    }
+
+    async function register() {
+      const villageName = document.getElementById('r-villagename').value;
+      const username = document.getElementById('r-username').value;
+      const password = document.getElementById('r-password').value;
+      const res = await fetch('/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ villageName, username, password })
+      });
+      const data = await res.json();
+      if (data.success) window.location.href = '/';
+      else document.getElementById('err').textContent = data.error;
     }
   </script>
 </body>

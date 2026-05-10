@@ -32,7 +32,7 @@
 <body>
   <header>
     <h1>🌾 আমার গ্রাম</h1>
-    <p>গ্রামের AI সহায়ক</p>
+    <p id="village-name">গ্রামের AI সহায়ক</p>
     <button onclick="logout()" style="position:absolute;right:20px;top:20px;background:rgba(255,255,255,0.2);padding:6px 14px;font-size:0.85rem;">বের হন</button>
   </header>
 
@@ -99,12 +99,22 @@
       <div id="resource-list" style="margin-top:5px;"></div>
     </div>
 
+    <div class="card">
+      <h2>📜 কার্যকলাপের ইতিহাস</h2>
+      <div id="audit-list"></div>
+    </div>
+
   </div>
 
   <script>
-    // --- VOICE ---
     let recognition;
     let listening = false;
+
+    async function loadVillageName() {
+      const res = await fetch('/me');
+      const data = await res.json();
+      document.getElementById('village-name').textContent = data.name + ' — গ্রামের AI সহায়ক';
+    }
 
     function toggleVoice() {
       if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
@@ -112,35 +122,29 @@
         return;
       }
       if (listening) { recognition.stop(); return; }
-
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognition = new SpeechRecognition();
       recognition.lang = 'bn-IN';
       recognition.continuous = false;
       recognition.interimResults = false;
-
       recognition.onstart = () => {
         listening = true;
         document.getElementById('mic-btn').textContent = '🔴 শুনছি...';
         document.getElementById('mic-btn').style.background = '#c0392b';
       };
-
       recognition.onresult = (e) => {
         const transcript = e.results[0][0].transcript;
         document.getElementById('question').value = transcript;
         ask();
       };
-
       recognition.onend = () => {
         listening = false;
         document.getElementById('mic-btn').textContent = '🎤 বলুন';
         document.getElementById('mic-btn').style.background = '#1a5276';
       };
-
       recognition.start();
     }
 
-    // --- ASK ---
     async function ask() {
       const q = document.getElementById('question').value;
       if (!q) return;
@@ -154,7 +158,6 @@
       document.getElementById('answer').innerHTML = `<div class="answer">${data.answer}</div>`;
     }
 
-    // --- VILLAGER ---
     async function addVillager() {
       const name = document.getElementById('v-name').value;
       const skill = document.getElementById('v-skill').value;
@@ -194,7 +197,6 @@
       loadData();
     }
 
-    // --- RESOURCE ---
     async function addResource() {
       const name = document.getElementById('r-name').value;
       const quantity = document.getElementById('r-qty').value;
@@ -234,7 +236,6 @@
       loadData();
     }
 
-    // --- EVENT ---
     async function addEvent() {
       const description = document.getElementById('e-desc').value;
       await fetch('/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) });
@@ -242,7 +243,6 @@
       document.getElementById('e-desc').value = '';
     }
 
-    // --- DISPUTE ---
     async function addDispute() {
       const party1 = document.getElementById('d-party1').value;
       const party2 = document.getElementById('d-party2').value;
@@ -261,11 +261,10 @@
     }
 
     async function logout() {
-  await fetch('/logout', { method: 'POST' });
-  window.location.href = '/';
-}
+      await fetch('/logout', { method: 'POST' });
+      window.location.href = '/';
+    }
 
-    // --- LOAD ALL ---
     async function loadData() {
       const vRes = await fetch('/villagers');
       const villagers = await vRes.json();
@@ -273,10 +272,13 @@
       const resources = await rRes.json();
       const dRes = await fetch('/disputes');
       const disputes = await dRes.json();
+      const aRes = await fetch('/audit');
+      const audits = await aRes.json();
 
       const vList = document.getElementById('villager-list');
       const rList = document.getElementById('resource-list');
       const dList = document.getElementById('dispute-list');
+      const aList = document.getElementById('audit-list');
 
       vList.innerHTML = '';
       rList.innerHTML = '';
@@ -343,8 +345,17 @@
           dList.appendChild(div);
         });
       }
+
+      aList.innerHTML = audits.length
+        ? audits.map(a => `
+          <div class="list-item">
+            <span><b>${a.action}</b> — ${a.details}</span>
+            <p style="color:#999;font-size:0.8rem;">${a.created_at}</p>
+          </div>`).join('')
+        : '<p style="color:#999;">কোনো কার্যকলাপ নেই</p>';
     }
 
+    loadVillageName();
     loadData();
   </script>
 </body>

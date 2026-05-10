@@ -7,7 +7,7 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Segoe UI', sans-serif; background: #f0f7e6; color: #1a1a1a; }
-    header { background: #2d6a2d; color: white; padding: 20px; text-align: center; }
+    header { background: #2d6a2d; color: white; padding: 20px; text-align: center; position: relative; }
     header h1 { font-size: 2rem; }
     header p { opacity: 0.8; font-size: 0.9rem; }
     .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
@@ -33,6 +33,7 @@
   <header>
     <h1>🌾 আমার গ্রাম</h1>
     <p>গ্রামের AI সহায়ক</p>
+    <button onclick="logout()" style="position:absolute;right:20px;top:20px;background:rgba(255,255,255,0.2);padding:6px 14px;font-size:0.85rem;">বের হন</button>
   </header>
 
   <div class="container">
@@ -258,6 +259,11 @@
       await fetch(`/dispute/${id}/resolve`, { method: 'PUT' });
       loadData();
     }
+
+    async function logout() {
+  await fetch('/logout', { method: 'POST' });
+  window.location.href = '/';
+}
 
     // --- LOAD ALL ---
     async function loadData() {

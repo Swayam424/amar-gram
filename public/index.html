@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>আমার গ্রাম</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f7e6; color: #1a1a1a; }
+    header { background: #2d6a2d; color: white; padding: 20px; text-align: center; }
+    header h1 { font-size: 2rem; }
+    header p { opacity: 0.8; font-size: 0.9rem; }
+    .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h2 { color: #2d6a2d; margin-bottom: 15px; font-size: 1.2rem; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 10px; font-size: 1rem; font-family: inherit; }
+    button { background: #2d6a2d; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+    button:hover { background: #1e4f1e; }
+    .answer { background: #f0f7e6; border-left: 4px solid #2d6a2d; padding: 15px; border-radius: 8px; margin-top: 15px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .success { color: #2d6a2d; font-size: 0.9rem; margin-top: 5px; }
+    .list-item { padding: 8px; border-bottom: 1px solid #eee; }
+    .list-item:last-child { border-bottom: none; }
+    .dispute-item { padding: 10px; border-bottom: 1px solid #eee; }
+    .dispute-item:last-child { border-bottom: none; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; }
+    .badge-open { background: #fdecea; color: #c0392b; }
+    .badge-resolved { background: #eafaf1; color: #2d6a2d; }
+    @media(max-width:600px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌾 আমার গ্রাম</h1>
+    <p>গ্রামের AI সহায়ক</p>
+  </header>
+
+  <div class="container">
+
+    <div class="card">
+      <h2>🧑‍💼 সরপঞ্চের প্রশ্ন</h2>
+      <textarea id="question" rows="3" placeholder="গ্রাম সম্পর্কে যেকোনো প্রশ্ন করুন..."></textarea>
+      <div style="display:flex;gap:10px;margin-top:5px;">
+        <button onclick="ask()">জিজ্ঞেস করুন</button>
+        <button id="mic-btn" onclick="toggleVoice()" style="background:#1a5276;">🎤 বলুন</button>
+      </div>
+      <div id="answer"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>👤 গ্রামবাসী যোগ করুন</h2>
+        <input id="v-name" placeholder="নাম" />
+        <input id="v-skill" placeholder="দক্ষতা (যেমন: কৃষক, ছুতোর)" />
+        <input id="v-phone" placeholder="ফোন নম্বর" />
+        <button onclick="addVillager()">যোগ করুন</button>
+        <p class="success" id="v-msg"></p>
+      </div>
+
+      <div class="card">
+        <h2>📦 সম্পদ যোগ করুন</h2>
+        <input id="r-name" placeholder="সম্পদের নাম (যেমন: ধান)" />
+        <input id="r-qty" placeholder="পরিমাণ" type="number" />
+        <input id="r-unit" placeholder="একক (যেমন: কেজি, লিটার)" />
+        <button onclick="addResource()">যোগ করুন</button>
+        <p class="success" id="r-msg"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📋 ঘটনা লিপিবদ্ধ করুন</h2>
+      <input id="e-desc" placeholder="গ্রামের কোনো ঘটনা লিখুন..." />
+      <button onclick="addEvent()">লিপিবদ্ধ করুন</button>
+      <p class="success" id="e-msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>⚖️ বিবাদ লিপিবদ্ধ করুন</h2>
+      <input id="d-party1" placeholder="প্রথম পক্ষের নাম" />
+      <input id="d-party2" placeholder="দ্বিতীয় পক্ষের নাম" />
+      <textarea id="d-desc" rows="2" placeholder="বিবাদের বিবরণ..."></textarea>
+      <button onclick="addDispute()">লিপিবদ্ধ করুন</button>
+      <p class="success" id="d-msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>⚖️ বিবাদের তালিকা</h2>
+      <div id="dispute-list"></div>
+    </div>
+
+    <div class="card">
+      <h2>👥 গ্রামবাসীর তালিকা</h2>
+      <div id="villager-list" style="margin-top:5px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>📦 সম্পদের তালিকা</h2>
+      <div id="resource-list" style="margin-top:5px;"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- VOICE ---
+    let recognition;
+    let listening = false;
+
+    function toggleVoice() {
+      if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+        alert('আপনার browser voice support করে না। Chrome ব্যবহার করুন।');
+        return;
+      }
+      if (listening) { recognition.stop(); return; }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.lang = 'bn-IN';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        listening = true;
+        document.getElementById('mic-btn').textContent = '🔴 শুনছি...';
+        document.getElementById('mic-btn').style.background = '#c0392b';
+      };
+
+      recognition.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        document.getElementById('question').value = transcript;
+        ask();
+      };
+
+      recognition.onend = () => {
+        listening = false;
+        document.getElementById('mic-btn').textContent = '🎤 বলুন';
+        document.getElementById('mic-btn').style.background = '#1a5276';
+      };
+
+      recognition.start();
+    }
+
+    // --- ASK ---
+    async function ask() {
+      const q = document.getElementById('question').value;
+      if (!q) return;
+      document.getElementById('answer').innerHTML = '<p>উত্তর খোঁজা হচ্ছে...</p>';
+      const res = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q })
+      });
+      const data = await res.json();
+      document.getElementById('answer').innerHTML = `<div class="answer">${data.answer}</div>`;
+    }
+
+    // --- VILLAGER ---
+    async function addVillager() {
+      const name = document.getElementById('v-name').value;
+      const skill = document.getElementById('v-skill').value;
+      const phone = document.getElementById('v-phone').value;
+      await fetch('/villager', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, skill, phone }) });
+      document.getElementById('v-msg').textContent = '✓ যোগ হয়েছে';
+      document.getElementById('v-name').value = '';
+      document.getElementById('v-skill').value = '';
+      document.getElementById('v-phone').value = '';
+      loadData();
+    }
+
+    async function deleteVillager(id) {
+      await fetch(`/villager/${id}`, { method: 'DELETE' });
+      loadData();
+    }
+
+    function editVillager(id, name, skill, phone) {
+      const div = document.getElementById(`vi-${id}`);
+      div.innerHTML = `
+        <input id="ev-name-${id}" value="${name}" style="margin-bottom:5px;" />
+        <input id="ev-skill-${id}" value="${skill}" style="margin-bottom:5px;" />
+        <input id="ev-phone-${id}" value="${phone}" style="margin-bottom:5px;" />
+        <div style="display:flex;gap:8px;">
+          <button style="padding:4px 10px;font-size:0.8rem;" id="sv-${id}">সংরক্ষণ</button>
+          <button style="padding:4px 10px;font-size:0.8rem;background:#999;" onclick="loadData()">বাতিল</button>
+        </div>
+      `;
+      document.getElementById(`sv-${id}`).onclick = () => saveVillager(id);
+    }
+
+    async function saveVillager(id) {
+      const name = document.getElementById(`ev-name-${id}`).value;
+      const skill = document.getElementById(`ev-skill-${id}`).value;
+      const phone = document.getElementById(`ev-phone-${id}`).value;
+      await fetch(`/villager/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, skill, phone }) });
+      loadData();
+    }
+
+    // --- RESOURCE ---
+    async function addResource() {
+      const name = document.getElementById('r-name').value;
+      const quantity = document.getElementById('r-qty').value;
+      const unit = document.getElementById('r-unit').value;
+      await fetch('/resource', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, quantity, unit }) });
+      document.getElementById('r-msg').textContent = '✓ যোগ হয়েছে';
+      document.getElementById('r-name').value = '';
+      document.getElementById('r-qty').value = '';
+      document.getElementById('r-unit').value = '';
+      loadData();
+    }
+
+    async function deleteResource(id) {
+      await fetch(`/resource/${id}`, { method: 'DELETE' });
+      loadData();
+    }
+
+    function editResource(id, name, quantity, unit) {
+      const div = document.getElementById(`ri-${id}`);
+      div.innerHTML = `
+        <input id="er-name-${id}" value="${name}" style="margin-bottom:5px;" />
+        <input id="er-qty-${id}" value="${quantity}" type="number" style="margin-bottom:5px;" />
+        <input id="er-unit-${id}" value="${unit}" style="margin-bottom:5px;" />
+        <div style="display:flex;gap:8px;">
+          <button style="padding:4px 10px;font-size:0.8rem;" id="sr-${id}">সংরক্ষণ</button>
+          <button style="padding:4px 10px;font-size:0.8rem;background:#999;" onclick="loadData()">বাতিল</button>
+        </div>
+      `;
+      document.getElementById(`sr-${id}`).onclick = () => saveResource(id);
+    }
+
+    async function saveResource(id) {
+      const name = document.getElementById(`er-name-${id}`).value;
+      const quantity = document.getElementById(`er-qty-${id}`).value;
+      const unit = document.getElementById(`er-unit-${id}`).value;
+      await fetch(`/resource/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, quantity, unit }) });
+      loadData();
+    }
+
+    // --- EVENT ---
+    async function addEvent() {
+      const description = document.getElementById('e-desc').value;
+      await fetch('/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) });
+      document.getElementById('e-msg').textContent = '✓ লিপিবদ্ধ হয়েছে';
+      document.getElementById('e-desc').value = '';
+    }
+
+    // --- DISPUTE ---
+    async function addDispute() {
+      const party1 = document.getElementById('d-party1').value;
+      const party2 = document.getElementById('d-party2').value;
+      const description = document.getElementById('d-desc').value;
+      await fetch('/dispute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ party1, party2, description }) });
+      document.getElementById('d-msg').textContent = '✓ লিপিবদ্ধ হয়েছে';
+      document.getElementById('d-party1').value = '';
+      document.getElementById('d-party2').value = '';
+      document.getElementById('d-desc').value = '';
+      loadData();
+    }
+
+    async function resolveDispute(id) {
+      await fetch(`/dispute/${id}/resolve`, { method: 'PUT' });
+      loadData();
+    }
+
+    // --- LOAD ALL ---
+    async function loadData() {
+      const vRes = await fetch('/villagers');
+      const villagers = await vRes.json();
+      const rRes = await fetch('/resources');
+      const resources = await rRes.json();
+      const dRes = await fetch('/disputes');
+      const disputes = await dRes.json();
+
+      const vList = document.getElementById('villager-list');
+      const rList = document.getElementById('resource-list');
+      const dList = document.getElementById('dispute-list');
+
+      vList.innerHTML = '';
+      rList.innerHTML = '';
+      dList.innerHTML = '';
+
+      if (!villagers.length) {
+        vList.innerHTML = '<p style="color:#999;">কোনো গ্রামবাসী নেই</p>';
+      } else {
+        villagers.forEach(v => {
+          const div = document.createElement('div');
+          div.className = 'list-item';
+          div.id = `vi-${v.id}`;
+          div.innerHTML = `
+            <span><b>${v.name}</b> — ${v.skill} — 📞 ${v.phone}</span>
+            <div style="margin-top:6px;display:flex;gap:8px;">
+              <button style="padding:4px 10px;font-size:0.8rem;background:#e8a020;">সম্পাদনা</button>
+              <button style="padding:4px 10px;font-size:0.8rem;background:#c0392b;">মুছুন</button>
+            </div>
+          `;
+          div.querySelectorAll('button')[0].onclick = () => editVillager(v.id, v.name, v.skill, v.phone);
+          div.querySelectorAll('button')[1].onclick = () => deleteVillager(v.id);
+          vList.appendChild(div);
+        });
+      }
+
+      if (!resources.length) {
+        rList.innerHTML = '<p style="color:#999;">কোনো সম্পদ নেই</p>';
+      } else {
+        resources.forEach(r => {
+          const div = document.createElement('div');
+          div.className = 'list-item';
+          div.id = `ri-${r.id}`;
+          div.innerHTML = `
+            <span><b>${r.name}</b> — ${r.quantity} ${r.unit}</span>
+            <div style="margin-top:6px;display:flex;gap:8px;">
+              <button style="padding:4px 10px;font-size:0.8rem;background:#e8a020;">সম্পাদনা</button>
+              <button style="padding:4px 10px;font-size:0.8rem;background:#c0392b;">মুছুন</button>
+            </div>
+          `;
+          div.querySelectorAll('button')[0].onclick = () => editResource(r.id, r.name, r.quantity, r.unit);
+          div.querySelectorAll('button')[1].onclick = () => deleteResource(r.id);
+          rList.appendChild(div);
+        });
+      }
+
+      if (!disputes.length) {
+        dList.innerHTML = '<p style="color:#999;">কোনো বিবাদ নেই</p>';
+      } else {
+        disputes.forEach(d => {
+          const div = document.createElement('div');
+          div.className = 'dispute-item';
+          div.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span><b>${d.party1}</b> বনাম <b>${d.party2}</b></span>
+              <span class="badge ${d.status === 'open' ? 'badge-open' : 'badge-resolved'}">${d.status === 'open' ? 'খোলা' : 'সমাধান'}</span>
+            </div>
+            <p style="color:#555;font-size:0.9rem;margin-top:4px;">${d.description}</p>
+            <p style="color:#999;font-size:0.8rem;">${d.created_at}</p>
+            ${d.status === 'open' ? `<button style="margin-top:6px;padding:4px 10px;font-size:0.8rem;background:#2d6a2d;" id="rd-${d.id}">সমাধান করুন</button>` : ''}
+          `;
+          if (d.status === 'open') {
+            div.querySelector(`#rd-${d.id}`).onclick = () => resolveDispute(d.id);
+          }
+          dList.appendChild(div);
+        });
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

@@ -39,6 +39,7 @@ db.exec(`
     party1 TEXT NOT NULL,
     party2 TEXT NOT NULL,
     description TEXT NOT NULL,
+    suggestion TEXT,
     status TEXT DEFAULT 'open',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );

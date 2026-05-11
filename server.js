@@ -30,6 +30,34 @@ function log(village_id, action, details) {
   db.prepare('INSERT INTO audit_log (village_id, action, details) VALUES (?, ?, ?)').run(village_id, action, details);
 }
 
+async function generateWeeklyReport(vid, villageName) {
+  const villagers = db.prepare('SELECT * FROM villagers WHERE village_id=?').all(vid);
+  const resources = db.prepare('SELECT * FROM resources WHERE village_id=?').all(vid);
+  const events = db.prepare("SELECT * FROM events WHERE village_id=? AND created_at >= datetime('now', '-7 days')").all(vid);
+  const disputes = db.prepare("SELECT * FROM disputes WHERE village_id=? AND created_at >= datetime('now', '-7 days')").all(vid);
+
+  const completion = await groq.chat.completions.create({
+    model: 'llama-3.1-8b-instant',
+    messages: [
+      {
+        role: 'system',
+        content: `তুমি একজন গ্রামের AI সহায়ক। গ্রামের সাপ্তাহিক রিপোর্ট বাংলায় তৈরি করো। রিপোর্টে গ্রামবাসী, সম্পদ, ঘটনা এবং বিবাদের সারসংক্ষেপ থাকবে। স্পষ্ট এবং সংক্ষিপ্ত রাখো।`
+      },
+      {
+        role: 'user',
+        content: `গ্রামের নাম: ${villageName}
+মোট গ্রামবাসী: ${villagers.length} জন
+সম্পদ: ${JSON.stringify(resources)}
+এই সপ্তাহের ঘটনা: ${JSON.stringify(events)}
+এই সপ্তাহের বিবাদ: ${JSON.stringify(disputes)}
+এই তথ্যের উপর ভিত্তি করে একটি সাপ্তাহিক গ্রাম রিপোর্ট তৈরি করো।`
+      }
+    ]
+  });
+
+  return completion.choices[0].message.content;
+}
+
 app.get('/', (req, res) => {
   const token = req.cookies.token;
   try {
@@ -165,12 +193,28 @@ app.post('/event', auth, (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/dispute', auth, (req, res) => {
+app.post('/dispute', auth, async (req, res) => {
   const { party1, party2, description } = req.body;
   const vid = req.village.id;
-  db.prepare('INSERT INTO disputes (village_id, party1, party2, description) VALUES (?, ?, ?, ?)').run(vid, party1, party2, description);
+
+  const completion = await groq.chat.completions.create({
+    model: 'llama-3.1-8b-instant',
+    messages: [
+      {
+        role: 'system',
+        content: `তুমি একজন গ্রামের বিচারক। দুই পক্ষের বিবাদ শুনে ন্যায্য সমাধান দাও। উত্তর বাংলায় দাও। সংক্ষিপ্ত এবং স্পষ্ট রাখো।`
+      },
+      {
+        role: 'user',
+        content: `বিবাদ: ${party1} বনাম ${party2}\nবিবরণ: ${description}\nএই বিবাদের একটি ন্যায্য সমাধান সুপারিশ করো।`
+      }
+    ]
+  });
+
+  const suggestion = completion.choices[0].message.content;
+  db.prepare('INSERT INTO disputes (village_id, party1, party2, description, suggestion) VALUES (?, ?, ?, ?, ?)').run(vid, party1, party2, description, suggestion);
   log(vid, 'বিবাদ লিপিবদ্ধ', `${party1} বনাম ${party2}`);
-  res.json({ success: true });
+  res.json({ success: true, suggestion });
 });
 
 app.get('/disputes', auth, (req, res) => {
@@ -187,6 +231,11 @@ app.put('/dispute/:id/resolve', auth, (req, res) => {
 
 app.get('/audit', auth, (req, res) => {
   res.json(db.prepare('SELECT * FROM audit_log WHERE village_id=? ORDER BY created_at DESC LIMIT 50').all(req.village.id));
+});
+
+app.get('/weekly-report', auth, async (req, res) => {
+  const report = await generateWeeklyReport(req.village.id, req.village.name);
+  res.json({ report });
 });
 
 app.listen(process.env.PORT, () => {

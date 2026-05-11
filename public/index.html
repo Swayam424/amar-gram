@@ -17,6 +17,7 @@
     button { background: #2d6a2d; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 1rem; }
     button:hover { background: #1e4f1e; }
     .answer { background: #f0f7e6; border-left: 4px solid #2d6a2d; padding: 15px; border-radius: 8px; margin-top: 15px; line-height: 1.6; }
+    .report-box { background: #f0f7e6; border-left: 4px solid #2d6a2d; padding: 15px; border-radius: 8px; margin-top: 15px; line-height: 1.8; white-space: pre-wrap; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     .success { color: #2d6a2d; font-size: 0.9rem; margin-top: 5px; }
     .list-item { padding: 8px; border-bottom: 1px solid #eee; }
@@ -26,6 +27,7 @@
     .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; }
     .badge-open { background: #fdecea; color: #c0392b; }
     .badge-resolved { background: #eafaf1; color: #2d6a2d; }
+    .ai-suggestion { color: #2d6a2d; font-size: 0.85rem; margin-top: 6px; padding: 8px; background: #f0f7e6; border-radius: 6px; }
     @media(max-width:600px) { .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -46,6 +48,12 @@
         <button id="mic-btn" onclick="toggleVoice()" style="background:#1a5276;">🎤 বলুন</button>
       </div>
       <div id="answer"></div>
+    </div>
+
+    <div class="card">
+      <h2>📊 সাপ্তাহিক গ্রাম রিপোর্ট</h2>
+      <button onclick="getWeeklyReport()">রিপোর্ট তৈরি করুন</button>
+      <div id="weekly-report"></div>
     </div>
 
     <div class="grid">
@@ -81,7 +89,7 @@
       <input id="d-party2" placeholder="দ্বিতীয় পক্ষের নাম" />
       <textarea id="d-desc" rows="2" placeholder="বিবাদের বিবরণ..."></textarea>
       <button onclick="addDispute()">লিপিবদ্ধ করুন</button>
-      <p class="success" id="d-msg"></p>
+      <div id="d-msg"></div>
     </div>
 
     <div class="card">
@@ -156,6 +164,13 @@
       });
       const data = await res.json();
       document.getElementById('answer').innerHTML = `<div class="answer">${data.answer}</div>`;
+    }
+
+    async function getWeeklyReport() {
+      document.getElementById('weekly-report').innerHTML = '<p>রিপোর্ট তৈরি হচ্ছে...</p>';
+      const res = await fetch('/weekly-report');
+      const data = await res.json();
+      document.getElementById('weekly-report').innerHTML = `<div class="report-box">${data.report}</div>`;
     }
 
     async function addVillager() {
@@ -247,11 +262,19 @@
       const party1 = document.getElementById('d-party1').value;
       const party2 = document.getElementById('d-party2').value;
       const description = document.getElementById('d-desc').value;
-      await fetch('/dispute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ party1, party2, description }) });
-      document.getElementById('d-msg').textContent = '✓ লিপিবদ্ধ হয়েছে';
+      document.getElementById('d-msg').textContent = 'AI বিচার করছে...';
+      const res = await fetch('/dispute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ party1, party2, description })
+      });
+      const data = await res.json();
       document.getElementById('d-party1').value = '';
       document.getElementById('d-party2').value = '';
       document.getElementById('d-desc').value = '';
+      if (data.suggestion) {
+        document.getElementById('d-msg').innerHTML = `<span style="color:#2d6a2d;">✓ লিপিবদ্ধ হয়েছে</span><div class="ai-suggestion"><b>AI সুপারিশ:</b> ${data.suggestion}</div>`;
+      }
       loadData();
     }
 
@@ -336,7 +359,8 @@
               <span class="badge ${d.status === 'open' ? 'badge-open' : 'badge-resolved'}">${d.status === 'open' ? 'খোলা' : 'সমাধান'}</span>
             </div>
             <p style="color:#555;font-size:0.9rem;margin-top:4px;">${d.description}</p>
-            <p style="color:#999;font-size:0.8rem;">${d.created_at}</p>
+            ${d.suggestion ? `<p class="ai-suggestion"><b>AI সুপারিশ:</b> ${d.suggestion}</p>` : ''}
+            <p style="color:#999;font-size:0.8rem;margin-top:4px;">${d.created_at}</p>
             ${d.status === 'open' ? `<button style="margin-top:6px;padding:4px 10px;font-size:0.8rem;background:#2d6a2d;" id="rd-${d.id}">সমাধান করুন</button>` : ''}
           `;
           if (d.status === 'open') {
